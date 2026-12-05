@@ -1,5 +1,6 @@
 import React from 'react'
 import { NoteButton } from './DailyNote'
+import { DeadlineBadge, worstUrgency } from './Deadlines'
 
 const PRIORITIES = [
   { key: 'CRITICAL', label: 'Critical' },
@@ -35,11 +36,12 @@ function parseYMD(s?: string) {
   return new Date(y, m - 1, d)
 }
 
-export default function DayView({ occurrences, dayDate, onSlotClick, onOccurrenceClick, onToggleStatus, noteCounts, onNoteClick }: any) {
+export default function DayView({ occurrences, dayDate, onSlotClick, onOccurrenceClick, onToggleStatus, noteCounts, onNoteClick, deadlines = [], onDeadlineClick }: any) {
   const date = dayDate ? parseYMD(dayDate) : new Date()
   const key = toYMD(date)
   const defaultDate = buildDefaultDate(key)
   const items = (occurrences || []).filter((o: any) => o.date && toYMD(new Date(o.date)) === key)
+  const dayDeadlines = (deadlines || []).filter((d: any) => d.deadline === key)
 
   const grouped = PRIORITIES.reduce((acc, priority) => {
     acc[priority.key] = items
@@ -62,6 +64,15 @@ export default function DayView({ occurrences, dayDate, onSlotClick, onOccurrenc
           </button>
         </div>
       </div>
+
+      {dayDeadlines.length > 0 && (
+        <div className={`dl-banner deadline-cell dl-${worstUrgency(dayDeadlines)}`}>
+          <div className="dl-banner-title">⏰ {dayDeadlines.length === 1 ? 'Deadline on this day' : `${dayDeadlines.length} deadlines on this day`}</div>
+          <div className="dl-list">
+            {dayDeadlines.map((d: any) => <DeadlineBadge key={d.task_id} d={d} onClick={onDeadlineClick} showWhen />)}
+          </div>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
         {PRIORITIES.map(priority => {

@@ -118,3 +118,58 @@ select, .login-input, .templates-select { background-clip: padding-box }
 .note-repeat { background:none; border:1px solid rgba(255,255,255,0.12); color:var(--muted); border-radius:6px; padding:1px 7px; font-size:11px; cursor:pointer; white-space:nowrap; flex-shrink:0; opacity:0.7 }
 .note-repeat:hover { opacity:1 }
 .note-repeat.on { border-color:#ffffff; color:#ffffff; opacity:1 }
+
+/* ---------- Deadlines ---------- */
+/* colour by how close it is: red = overdue / today, orange = within 3 days, yellow = later, grey = finished */
+.dl-overdue { --dl:#ef4444; --dl-bg:rgba(239,68,68,0.22) }
+.dl-today   { --dl:#f43f5e; --dl-bg:rgba(244,63,94,0.24) }
+.dl-soon    { --dl:#f97316; --dl-bg:rgba(249,115,22,0.20) }
+.dl-later   { --dl:#facc15; --dl-bg:rgba(250,204,21,0.14) }
+.dl-done    { --dl:#64748b; --dl-bg:rgba(100,116,139,0.15) }
+
+/* the whole day box/column glows in the deadline colour */
+.deadline-cell { border:2px solid var(--dl) !important; box-shadow: 0 0 0 1px var(--dl-bg), 0 0 16px var(--dl-bg); background: linear-gradient(180deg, var(--dl-bg), transparent 70%) !important }
+.deadline-cell.dl-overdue, .deadline-cell.dl-today { animation: dl-pulse 1.8s ease-in-out infinite }
+@keyframes dl-pulse { 0%,100% { box-shadow: 0 0 0 1px var(--dl-bg), 0 0 10px var(--dl-bg) } 50% { box-shadow: 0 0 0 2px var(--dl), 0 0 22px var(--dl) } }
+@media (prefers-reduced-motion: reduce) { .deadline-cell { animation: none !important } }
+
+.dl-list { display:flex; flex-direction:column; gap:4px; margin-top:6px }
+.dl-badge { display:flex; align-items:center; gap:5px; width:100%; min-width:0; text-align:left; background:var(--dl); color:#0b1220; border:none; border-radius:6px; padding:3px 6px; font-size:12px; font-weight:800; cursor:pointer; letter-spacing:0.01em }
+.dl-badge.dl-done { color:#e2e8f0; text-decoration:line-through; font-weight:600 }
+.dl-badge:hover { filter:brightness(1.1) }
+.dl-title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.dl-when { font-size:11px; font-weight:700; opacity:0.85; white-space:nowrap }
+
+/* "Deadlines coming up" strip above the calendar */
+.dl-strip { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; padding:10px 12px; border-radius:10px; background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.25) }
+.dl-strip-label { font-weight:800; font-size:13px; color:#fca5a5; margin-right:4px }
+.dl-chip { display:flex; flex-direction:column; align-items:flex-start; gap:1px; max-width:220px; min-width:0; background:var(--dl-bg); border:1px solid var(--dl); border-left:4px solid var(--dl); color:#f8fafc; border-radius:8px; padding:4px 10px; font-size:11px; cursor:pointer; text-align:left }
+.dl-chip strong { font-size:13px; max-width:100% }
+.dl-chip:hover { filter:brightness(1.15) }
+
+/* big banner at the top of the Day view */
+.dl-banner { border-radius:12px; padding:10px 12px; margin-bottom:14px }
+.dl-banner-title { font-weight:800; color:var(--dl); margin-bottom:2px }
+
+/* quick deadline buttons in the task form */
+.dl-quick { padding:4px 10px; font-size:13px }
+
+/* ---------- Month view: hide tasks, peek on hover, pin ---------- */
+.day-cell { position:relative }
+.visibility-panel { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05) }
+.visibility-panel .btn { padding:5px 12px }
+.hidden-hint { display:flex; align-items:center; gap:3px; font-size:11px; color:var(--muted) }
+.hidden-hint .prio-dot { width:7px; height:7px }
+.hidden-hint span:last-child { margin-left:3px }
+
+/* the pop-up list that appears over a day while the mouse is on it */
+.peek { display:none; position:absolute; top:-2px; left:-2px; z-index:60; width:max(calc(100% + 4px), 240px); max-height:280px; overflow-y:auto; background:#0b1530; border:1px solid rgba(124,58,237,0.45); border-radius:10px; padding:8px; box-shadow:0 12px 30px rgba(2,6,23,0.8); cursor:default }
+.peek-right { left:auto; right:-2px }
+.day-cell:hover .peek, .day-cell:focus-within .peek { display:block }
+.peek-head { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; font-size:13px }
+.pin-btn { background:rgba(124,58,237,0.15); border:1px solid rgba(124,58,237,0.4); color:#e6eef8; border-radius:6px; padding:2px 8px; font-size:11px; cursor:pointer; white-space:nowrap }
+.pin-btn:hover { background:rgba(124,58,237,0.3) }
+/* badges that also show "Due in N days": wrap the name and put the countdown on its own line */
+.dl-badge.with-when { flex-wrap:wrap; align-items:flex-start }
+.dl-badge.with-when .dl-title { white-space:normal; overflow-wrap:anywhere }
+.dl-badge.with-when .dl-when { flex-basis:100% }

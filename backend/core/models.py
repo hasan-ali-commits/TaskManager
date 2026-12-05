@@ -33,6 +33,8 @@ class Task(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='PENDING')
     is_recurring = models.BooleanField(default=False)
     recurrence_rule = models.TextField(blank=True, null=True)
+    # the day the task must be finished by (a plain calendar date, no time)
+    deadline = models.DateField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

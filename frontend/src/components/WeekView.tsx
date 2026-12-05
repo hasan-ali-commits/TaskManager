@@ -1,5 +1,6 @@
 import React from 'react'
 import { NoteButton } from './DailyNote'
+import { DeadlineBadge, groupByDeadline, worstUrgency } from './Deadlines'
 
 type Occurrence = { task_id: string; title: string; date: string; priority: string; status?: string; is_recurring?: boolean }
 
@@ -32,7 +33,7 @@ function formatTime(iso: string) {
   }
 }
 
-export default function WeekView({ occurrences, weekDate, onSlotClick, onOccurrenceClick, onToggleStatus, noteCounts, onNoteClick }: any) {
+export default function WeekView({ occurrences, weekDate, onSlotClick, onOccurrenceClick, onToggleStatus, noteCounts, onNoteClick, deadlines = [], onDeadlineClick }: any) {
   const start = getWeekStart(weekDate ? new Date(weekDate) : new Date())
   const days = Array.from({ length: 7 }).map((_, index) => {
     const d = new Date(start)
@@ -46,6 +47,7 @@ export default function WeekView({ occurrences, weekDate, onSlotClick, onOccurre
     if (!byDate[key]) byDate[key] = []
     byDate[key].push(occ)
   })
+  const deadlinesByDate = groupByDeadline(deadlines)
 
   return (
     <div className="card">
@@ -54,12 +56,19 @@ export default function WeekView({ occurrences, weekDate, onSlotClick, onOccurre
         {days.map(day => {
           const key = toYMD(day)
           const dayItems = (byDate[key] || []).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+          const dayDeadlines = deadlinesByDate[key] || []
+          const dlClass = dayDeadlines.length ? `deadline-cell dl-${worstUrgency(dayDeadlines)}` : ''
           return (
-            <div key={key} style={{ borderRadius: 14, padding: 12, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div key={key} className={dlClass} style={{ minWidth: 0, borderRadius: 14, padding: 12, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ marginBottom: 10, fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                 <span>{formatDayLabel(day)}</span>
                 <NoteButton date={key} counts={noteCounts} onOpen={onNoteClick} />
               </div>
+              {dayDeadlines.length > 0 && (
+                <div className="dl-list" style={{ marginBottom: 8 }}>
+                  {dayDeadlines.map((d: any) => <DeadlineBadge key={d.task_id} d={d} onClick={onDeadlineClick} showWhen />)}
+                </div>
+              )}
               {dayItems.length === 0 ? (
                 <div className="small" style={{ marginBottom: 8 }}>No tasks</div>
               ) : (

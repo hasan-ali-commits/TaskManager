@@ -1,5 +1,6 @@
 import React from 'react'
 import { NoteButton, NoteCounts } from './DailyNote'
+import { Deadline, DeadlineBadge, groupByDeadline, worstUrgency } from './Deadlines'
 
 type Occurrence = {
   task_id: string
@@ -35,7 +36,24 @@ function toYMD(d: Date) {
   }
 }
 
-export default function MonthView({ occurrences, monthDate, onDayClick, onOccurrenceClick, onToggleStatus, noteCounts, onNoteClick, onMoreClick }: { occurrences: Occurrence[] | any; monthDate?: Date; onDayClick?: (isoDate:string)=>void; onOccurrenceClick?: (taskId:string, iso:string)=>void; onToggleStatus?: (taskId:string, iso:string, isRecurring:boolean, done:boolean)=>void; noteCounts?: NoteCounts; onNoteClick?: (ymd:string)=>void; onMoreClick?: (ymd:string)=>void }) {
+type MonthProps = {
+  occurrences: Occurrence[] | any
+  monthDate?: Date
+  onDayClick?: (isoDate: string) => void
+  onOccurrenceClick?: (taskId: string, iso: string) => void
+  onToggleStatus?: (taskId: string, iso: string, isRecurring: boolean, done: boolean) => void
+  noteCounts?: NoteCounts
+  onNoteClick?: (ymd: string) => void
+  onMoreClick?: (ymd: string) => void
+  deadlines?: Deadline[]
+  onDeadlineClick?: (d: Deadline) => void
+  // false = only today's tasks show; other days show them when hovered or pinned
+  tasksVisible?: boolean
+  pinnedDays?: string[]
+  onTogglePin?: (ymd: string) => void
+}
+
+export default function MonthView({ occurrences, monthDate, onDayClick, onOccurrenceClick, onToggleStatus, noteCounts, onNoteClick, onMoreClick, deadlines = [], onDeadlineClick, tasksVisible = true, pinnedDays = [], onTogglePin }: MonthProps) {
   const base = monthDate || new Date()
   const start = startOfMonth(base)
   // compute start weekday with Monday as 0 (so Monday..Sunday => 0..6)
@@ -47,15 +65,39 @@ export default function MonthView({ occurrences, monthDate, onDayClick, onOccurr
   // group occurrences by date (YYYY-MM-DD)
   const byDate: Record<string, Occurrence[]> = {}
   const occList: Occurrence[] = Array.isArray(occurrences) ? occurrences : []
-  if (!Array.isArray(occurrences)) console.warn('MonthView: occurrences is not an array', occurrences)
-  else console.debug('MonthView occurrences count', occList.length, occList.slice(0,2))
   occList.forEach((o:any) => {
     const key = (o && o.date) ? toYMD(new Date(o.date)) : ''
     if (!byDate[key]) byDate[key] = []
     byDate[key].push(o)
   })
+  const deadlinesByDate = groupByDeadline(deadlines)
 
   const todayKey = toYMD(new Date())
+
+  // one task row (checkbox + name); used inside the cell and inside the hover pop-up
+  function taskRow(it: Occurrence, clamp: boolean) {
+    return (
+      <div key={it.task_id + it.date} className={`occ-item prio-item prio-${it.priority}`} title={`${it.title} (${it.priority})`} style={{display:'flex', alignItems:'center', gap:6}}>
+        <input
+          type="checkbox"
+          checked={it.status === 'COMPLETED'}
+          aria-label={`Mark ${it.title} done`}
+          onClick={e => e.stopPropagation()}
+          onChange={e => {
+            e.stopPropagation()
+            if (typeof onToggleStatus === 'function') onToggleStatus(it.task_id, it.date, Boolean(it.is_recurring), e.target.checked)
+          }}
+        />
+        <div
+          className={`occ-title ${clamp ? 'clamp' : ''}`}
+          style={{textDecoration: it.status === 'COMPLETED' ? 'line-through' : 'none', cursor:'pointer'}}
+          onClick={e => { e.stopPropagation(); if (typeof onOccurrenceClick === 'function') onOccurrenceClick(it.task_id, it.date) }}
+        >
+          {it.title}
+        </div>
+      </div>
+    )
+  }
 
   try {
     return (
@@ -66,49 +108,65 @@ export default function MonthView({ occurrences, monthDate, onDayClick, onOccurr
         ))}
       </div>
       <div className="month-grid" style={{marginTop:10}}>
-        {days.map(day => {
+        {days.map((day, index) => {
           const key = toYMD(day)
           const items = byDate[key] || []
+          const dayDeadlines = deadlinesByDate[key] || []
           const isCurrentMonth = day.getMonth() === base.getMonth()
+          const pinned = pinnedDays.includes(key)
+          const showInline = tasksVisible || key === todayKey || pinned
           const classes = ['day-cell']
           if (!isCurrentMonth) classes.push('outside')
           if (key === todayKey) classes.push('today')
+          if (dayDeadlines.length) classes.push('deadline-cell', `dl-${worstUrgency(dayDeadlines)}`)
           return (
             <div key={key} className={classes.join(' ')} onClick={() => { if (typeof onDayClick === 'function') onDayClick(key) }} style={{cursor: typeof onDayClick === 'function'? 'pointer':'default'}}>
-              <div className="day-number" style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
+              <div className="day-number" style={{display:'flex', justifyContent:'space-between', alignItems:'center', gap:4}}>
                 <span>{day.getDate()}</span>
                 <NoteButton date={key} counts={noteCounts} onOpen={onNoteClick} />
               </div>
-              <div style={{marginTop:8}}>
-                {items.slice(0,3).map(it => (
-                  <div key={it.task_id + it.date} className={`occ-item prio-item prio-${it.priority}`} title={`${it.title} (${it.priority})`} style={{display:'flex', alignItems:'center', gap:6}}>
-                    <input
-                      type="checkbox"
-                      checked={it.status === 'COMPLETED'}
-                      onClick={e => e.stopPropagation()}
-                      onChange={e => {
-                        e.stopPropagation()
-                        if (typeof onToggleStatus === 'function') onToggleStatus(it.task_id, it.date, Boolean(it.is_recurring), e.target.checked)
-                      }}
-                    />
-                    <div
-                      className="occ-title clamp"
-                      style={{textDecoration: it.status === 'COMPLETED' ? 'line-through' : 'none', cursor:'pointer'}}
-                      onClick={e => { e.stopPropagation(); if (typeof onOccurrenceClick === 'function') onOccurrenceClick(it.task_id, it.date) }}
-                    >
-                      {it.title}
+              {dayDeadlines.length > 0 && (
+                <div className="dl-list">
+                  {dayDeadlines.map(d => <DeadlineBadge key={d.task_id} d={d} onClick={onDeadlineClick} />)}
+                </div>
+              )}
+              <div style={{marginTop:6}}>
+                {showInline ? (
+                  <>
+                    {items.slice(0,3).map(it => taskRow(it, true))}
+                    {items.length > 3 && (
+                      <button
+                        type="button"
+                        className="more-link"
+                        title="Show all tasks for this day"
+                        onClick={e => { e.stopPropagation(); if (typeof onMoreClick === 'function') onMoreClick(key) }}
+                      >
+                        +{items.length - 3} more
+                      </button>
+                    )}
+                    {pinned && !tasksVisible && key !== todayKey && (
+                      <button type="button" className="pin-btn" title="Hide this day's tasks again" onClick={e => { e.stopPropagation(); onTogglePin && onTogglePin(key) }}>
+                        🙈 Hide
+                      </button>
+                    )}
+                  </>
+                ) : items.length > 0 && (
+                  <>
+                    {/* hidden: just coloured dots, the full list appears on hover */}
+                    <div className="hidden-hint" aria-label={`${items.length} hidden tasks, hover to see`}>
+                      {items.slice(0,5).map(it => <span key={it.task_id + it.date} className={`prio-dot prio-${it.priority}`} />)}
+                      <span>{items.length}</span>
                     </div>
-                  </div>
-                ))}
-                {items.length > 3 && (
-                  <button
-                    type="button"
-                    className="more-link"
-                    title="Show all tasks for this day"
-                    onClick={e => { e.stopPropagation(); if (typeof onMoreClick === 'function') onMoreClick(key) }}
-                  >
-                    +{items.length - 3} more
-                  </button>
+                    <div className={`peek ${index % 7 >= 4 ? 'peek-right' : ''}`} onClick={e => e.stopPropagation()}>
+                      <div className="peek-head">
+                        <strong>{day.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })}</strong>
+                        <button type="button" className="pin-btn" title="Keep this day's tasks showing" onClick={e => { e.stopPropagation(); onTogglePin && onTogglePin(key) }}>
+                          📌 Keep visible
+                        </button>
+                      </div>
+                      <div className="peek-list">{items.map(it => taskRow(it, false))}</div>
+                    </div>
+                  </>
                 )}
               </div>
             </div>

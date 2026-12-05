@@ -149,3 +149,34 @@ class TaskAPITests(TestCase):
         exc = RecurrenceException.objects.get(task=task)
         self.assertTrue(exc.is_deleted)
         self.assertIsNone(exc.override_data)
+
+
+class DeadlineAPITests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username='dl', password='pass')
+        self.client = APIClient()
+        self.client.login(username='dl', password='pass')
+
+    def test_deadline_saved_and_listed_in_range(self):
+        url = reverse('task-list')
+        payload = {'title': 'Report', 'date': timezone.now().isoformat(), 'priority': 'CRITICAL', 'deadline': '2026-12-11'}
+        resp = self.client.post(url, payload, format='json')
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data['deadline'], '2026-12-11')
+        Task.objects.create(user=self.user, title='Later', date=timezone.now(), priority='ROUTINE', deadline='2027-01-20')
+        Task.objects.create(user=self.user, title='No deadline', date=timezone.now(), priority='ROUTINE')
+
+        resp = self.client.get(reverse('task-deadlines'), {'start': '2026-12-01', 'end': '2026-12-31'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([d['title'] for d in resp.data], ['Report'])
+
+    def test_pending_filter_hides_finished_tasks(self):
+        Task.objects.create(user=self.user, title='Done one', date=timezone.now(), priority='ROUTINE', deadline='2026-12-10', status='COMPLETED')
+        Task.objects.create(user=self.user, title='Open one', date=timezone.now(), priority='ROUTINE', deadline='2026-12-10')
+        resp = self.client.get(reverse('task-deadlines'), {'start': '2026-12-01', 'end': '2026-12-31', 'pending': '1'})
+        self.assertEqual([d['title'] for d in resp.data], ['Open one'])
+
+    def test_deadlines_need_dates(self):
+        resp = self.client.get(reverse('task-deadlines'))
+        self.assertEqual(resp.status_code, 400)

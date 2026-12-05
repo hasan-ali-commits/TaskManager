@@ -67,6 +67,14 @@ export async function getOccurrences(start: string, end: string) {
   return resp.json()
 }
 
+// Tasks with a deadline between two local YYYY-MM-DD dates; pendingOnly skips finished tasks
+export async function getDeadlines(start: string, end: string, pendingOnly = false) {
+  const url = `${API_BASE}/api/tasks/deadlines/?start=${start}&end=${end}${pendingOnly ? '&pending=1' : ''}`
+  const resp = await fetch(url, { credentials: 'include' })
+  if (!resp.ok) throw new Error('Fetching deadlines failed')
+  return resp.json()
+}
+
 export async function getMe() {
   const resp = await fetch(`${API_BASE}/api/auth/me/`, { credentials: 'include' })
   if (!resp.ok) return null

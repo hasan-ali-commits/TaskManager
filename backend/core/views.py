@@ -115,6 +115,33 @@ class TaskViewSet(viewsets.ModelViewSet):
         exception.save()
         return exception
 
+    @action(detail=False, methods=['get'], url_path='deadlines')
+    def deadlines(self, request):
+        """Tasks whose deadline falls between start and end (YYYY-MM-DD, inclusive).
+
+        Add pending=1 to list only unfinished tasks (used for the "coming up" bar).
+        """
+        start = parse_date(request.query_params.get('start') or '')
+        end = parse_date(request.query_params.get('end') or '')
+        if not start or not end:
+            return Response({'detail': 'start and end query params required (YYYY-MM-DD)'}, status=400)
+        tasks = Task.objects.filter(user=request.user, deadline__gte=start, deadline__lte=end)
+        if request.query_params.get('pending') == '1':
+            tasks = tasks.exclude(status='COMPLETED')
+        data = [
+            {
+                'task_id': str(t.id),
+                'title': t.title,
+                'deadline': t.deadline.isoformat(),
+                'priority': t.priority,
+                'status': t.status,
+                'is_recurring': t.is_recurring,
+                'date': t.date.isoformat(),
+            }
+            for t in tasks.order_by('deadline', 'title')
+        ]
+        return Response(data)
+
     @action(detail=False, methods=['get'], url_path='occurrences')
     def occurrences(self, request):
         """Return expanded occurrences for the authenticated user's tasks within a date range.

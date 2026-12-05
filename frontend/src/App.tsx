@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { getOccurrences, login, getTask, register, getMe, logout, updateTask, updateTaskInstance, createTask, quickAdd, getNoteItems } from './api'
+import { getOccurrences, login, getTask, register, getMe, logout, updateTask, updateTaskInstance, createTask, quickAdd, getNoteItems, getDeadlines } from './api'
 import ErrorBoundary from './components/ErrorBoundary'
 import { logClientError } from './components/clientLogging'
 import MonthView from './components/MonthView'
@@ -10,6 +10,7 @@ import Analytics from './components/Analytics'
 import FocusTimer from './components/FocusTimer'
 import TemplatesSelect from './components/TemplatesSelect'
 import DailyNote, { NoteCounts } from './components/DailyNote'
+import { Deadline, UpcomingDeadlines } from './components/Deadlines'
 
 function monthStartISO(d: Date) {
   const s = new Date(d.getFullYear(), d.getMonth(), 1)
@@ -37,6 +38,14 @@ function weekEndISO(d: Date) {
   s.setDate(s.getDate() + 6)
   s.setHours(23,59,59,999)
   return s.toISOString()
+}
+
+// remembered between visits (per browser); falls back quietly if storage is blocked
+function readStored<T>(key: string, fallback: T): T {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback } catch { return fallback }
+}
+function writeStored(key: string, value: any) {
+  try { localStorage.setItem(key, JSON.stringify(value)) } catch {}
 }
 
 function dayStartISO(d: Date) {
@@ -71,14 +80,19 @@ export default function App() {
   const [selectionRange, setSelectionRange] = useState<{start:string,end:string}|null>(null)
   const [noteDate, setNoteDate] = useState<string | null>(null)
   const [noteCounts, setNoteCounts] = useState<NoteCounts>({})
+  const [deadlines, setDeadlines] = useState<Deadline[]>([])
+  const [upcoming, setUpcoming] = useState<Deadline[]>([])
+  // Month view: show every day's tasks, or only today's (others on hover / when pinned)
+  const [tasksVisible, setTasksVisible] = useState<boolean>(() => readStored('tm.tasksVisible', false))
+  const [pinnedDays, setPinnedDays] = useState<string[]>(() => readStored('tm.pinnedDays', []))
   const monthDate = viewDate
   function toYMDLocal(d: Date) {
     const pad = (n: number) => String(n).padStart(2, '0')
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
   }
 
-  // count open/total daily-note items for every day visible in the current view
-  async function loadNoteCounts(date: Date, viewMode: 'month'|'week'|'day') {
+  // first and last day shown on screen for a view (the month grid shows 42 days from a Monday)
+  function visibleRange(date: Date, viewMode: 'month'|'week'|'day') {
     let start: Date
     let end: Date
     if (viewMode === 'week') {
@@ -87,13 +101,69 @@ export default function App() {
     } else if (viewMode === 'day') {
       start = end = date
     } else {
-      // month grid starts on the Monday before the 1st and shows 42 days
       const first = new Date(date.getFullYear(), date.getMonth(), 1)
       start = new Date(first)
       start.setDate(first.getDate() - (first.getDay() + 6) % 7)
       end = new Date(start)
       end.setDate(start.getDate() + 41)
     }
+    return { start, end }
+  }
+
+  // deadlines for the days on screen, plus the "coming up" list (overdue or due within 14 days)
+  async function loadDeadlines(date: Date, viewMode: 'month'|'week'|'day') {
+    const { start, end } = visibleRange(date, viewMode)
+    const today = new Date()
+    const soon = new Date(today)
+    soon.setDate(today.getDate() + 14)
+    try {
+      const [onScreen, coming] = await Promise.all([
+        getDeadlines(toYMDLocal(start), toYMDLocal(end)),
+        getDeadlines('2000-01-01', toYMDLocal(soon), true),
+      ])
+      setDeadlines(onScreen)
+      setUpcoming(coming)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  function refreshDeadlines() {
+    if (view !== 'analytics') loadDeadlines(viewDate, view)
+  }
+
+  // pin / unpin one day so its tasks keep showing while the rest are hidden
+  function togglePin(ymd: string) {
+    setPinnedDays(prev => {
+      const next = prev.includes(ymd) ? prev.filter(d => d !== ymd) : [...prev, ymd]
+      writeStored('tm.pinnedDays', next)
+      return next
+    })
+  }
+
+  function setVisibility(on: boolean) {
+    setTasksVisible(on)
+    writeStored('tm.tasksVisible', on)
+    // "Hide" starts fresh: forget the days that were pinned
+    if (!on) { setPinnedDays([]); writeStored('tm.pinnedDays', []) }
+  }
+
+  // open the whole task (not one day of it) when a deadline is clicked
+  async function openTaskFromDeadline(d: Deadline) {
+    try {
+      const t = await getTask(d.task_id)
+      setEditingTask(t)
+      setModalDate(t.date)
+      setModalOccurrenceDate(null)
+      setModalOpen(true)
+    } catch (err) {
+      alert('Failed to load task')
+    }
+  }
+
+  // count open/total daily-note items for every day visible in the current view
+  async function loadNoteCounts(date: Date, viewMode: 'month'|'week'|'day') {
+    const { start, end } = visibleRange(date, viewMode)
     try {
       const items = await getNoteItems(toYMDLocal(start), toYMDLocal(end), toYMDLocal(new Date()))
       const counts: NoteCounts = {}
@@ -150,6 +220,7 @@ export default function App() {
   useEffect(() => {
     if (user) loadOccurrences(viewDate, view)
     if (user && view !== 'analytics') loadNoteCounts(viewDate, view)
+    if (user && view !== 'analytics') loadDeadlines(viewDate, view)
   }, [user, viewDate, view])
 
   useEffect(() => {
@@ -254,6 +325,7 @@ export default function App() {
         await updateTask(taskId, { status: done ? 'COMPLETED' : 'PENDING' })
       }
       loadOccurrences(viewDate, view)
+      if (!isRecurring) refreshDeadlines()
     } catch (err: any) {
       console.error(err)
       alert(err?.message || 'Failed to update task status')
@@ -277,6 +349,7 @@ export default function App() {
   function handleSaved(res: any) {
     // refresh occurrences for current view range
     loadOccurrences(viewDate, view)
+    refreshDeadlines()
     setSelectionRange(null)
   }
 
@@ -383,6 +456,19 @@ export default function App() {
             <div className="occurrences-count">Occurrences ({occ?.length ?? 0})</div>
           </div>
         )}
+        {(view === 'month' || view === 'week' || view === 'day') && (
+          <UpcomingDeadlines deadlines={upcoming} onClick={openTaskFromDeadline} />
+        )}
+        {view === 'month' && (
+          <div className="visibility-panel" role="group" aria-label="Show tasks on the calendar">
+            <span className="small">Tasks on calendar:</span>
+            <button type="button" className={`btn ${tasksVisible ? 'active' : ''}`} aria-pressed={tasksVisible} onClick={() => setVisibility(true)}>👁 Show all</button>
+            <button type="button" className={`btn ${!tasksVisible ? 'active' : ''}`} aria-pressed={!tasksVisible} onClick={() => setVisibility(false)}>🙈 Today only</button>
+            {!tasksVisible && (
+              <span className="small">Hover a day to peek{pinnedDays.length ? ` · ${pinnedDays.length} day${pinnedDays.length > 1 ? 's' : ''} pinned` : ''}</span>
+            )}
+          </div>
+        )}
         {view === 'month' && (
           <MonthView
             occurrences={occ || []}
@@ -393,6 +479,11 @@ export default function App() {
             noteCounts={noteCounts}
             onNoteClick={setNoteDate}
             onMoreClick={(ymd: string) => { setViewDate(parseIsoOrYmd(ymd)); setView('day') }}
+            deadlines={deadlines}
+            onDeadlineClick={openTaskFromDeadline}
+            tasksVisible={tasksVisible}
+            pinnedDays={pinnedDays}
+            onTogglePin={togglePin}
           />
         )}
         {view === 'week' && (
@@ -404,6 +495,8 @@ export default function App() {
             onToggleStatus={toggleDone}
             noteCounts={noteCounts}
             onNoteClick={setNoteDate}
+            deadlines={deadlines}
+            onDeadlineClick={openTaskFromDeadline}
           />
         )}
         {view === 'day' && (
@@ -415,6 +508,8 @@ export default function App() {
             onToggleStatus={toggleDone}
             noteCounts={noteCounts}
             onNoteClick={setNoteDate}
+            deadlines={deadlines}
+            onDeadlineClick={openTaskFromDeadline}
           />
         )}
         {view === 'analytics' && (

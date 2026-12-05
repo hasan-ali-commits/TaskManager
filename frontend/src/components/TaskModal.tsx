@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { createTask, updateTask, deleteTask, updateTaskInstance, deleteTaskOccurrence } from '../api'
 import ConfirmationDialog from './ConfirmationDialog'
 import RepeatPicker, { DEFAULT_RULE } from './RepeatPicker'
+import DeadlinePicker from './DeadlinePicker'
 
 function isoToLocalInput(iso?: string | null) {
   if (!iso) return ''
@@ -38,6 +39,7 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
   const [isRecurring, setIsRecurring] = useState(task?.is_recurring || false)
   const [recurrenceRule, setRecurrenceRule] = useState(task?.recurrence_rule || '')
   const [durationMinutes, setDurationMinutes] = useState<number | null>(task?.duration_minutes ?? (initialDurationMinutes ?? null))
+  const [deadline, setDeadline] = useState<string>(task?.deadline || '')
   const [saving, setSaving] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmType, setConfirmType] = useState<'delete_day'|'delete_task'|null>(null)
@@ -54,6 +56,7 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
       setIsRecurring(!!task.is_recurring)
       setRecurrenceRule(task.recurrence_rule || '')
       setDurationMinutes(task.duration_minutes ?? initialDurationMinutes ?? null)
+      setDeadline(task.deadline || '')
     }
   }, [task, initialDate, occurrenceDate])
 
@@ -74,6 +77,7 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
       priority,
       is_recurring: isRecurring,
       recurrence_rule: isRecurring ? (recurrenceRule || DEFAULT_RULE) : null,
+      deadline: deadline || null,
     }
     if (durationMinutes) payload.duration_minutes = durationMinutes
     return payload
@@ -102,7 +106,13 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
   function saveThisDay() {
     const override: any = { title, date: localYmdToIso(date), priority }
     if (durationMinutes) override.duration_minutes = durationMinutes
-    return runSave(() => updateTaskInstance(task.id, occurrenceDate, { override_data: override }))
+    // the deadline belongs to the whole task, so save it on the task too if it changed
+    const deadlineChanged = (task.deadline || '') !== deadline
+    return runSave(async () => {
+      const res = await updateTaskInstance(task.id, occurrenceDate, { override_data: override })
+      if (deadlineChanged) await updateTask(task.id, { deadline: deadline || null })
+      return res
+    })
   }
 
   // Change the whole series. The date box shows the clicked day, so moving it by N days
@@ -143,7 +153,7 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
   const deleteAllLabel = task?.is_recurring ? 'Delete all days' : 'Delete task'
 
   return (
-    <div style={{position:'fixed', inset:0, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(2,6,23,0.6)'}}>
+    <div style={{position:'fixed', inset:0, zIndex:1000, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(2,6,23,0.6)'}}>
       <div style={{width:540, background:'#071027', padding:18, borderRadius:12}}>
         <h3 style={{marginTop:0}}>{task ? 'Edit Task' : 'New Task'}</h3>
         {editingOneDay ? <div style={{background:'rgba(255,255,255,0.03)', padding:6, borderRadius:6, marginBottom:8}}>📅 You opened <strong>{dayLabel}</strong> of a repeating task.</div> : null}
@@ -159,6 +169,9 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
               <option value="ROUTINE">ROUTINE</option>
             </select>
             <input className="login-input" type="number" placeholder="Duration (min)" value={durationMinutes ?? ''} onChange={e=>setDurationMinutes(e.target.value ? parseInt(e.target.value) : null)} />
+          </div>
+          <div style={{marginBottom:10}}>
+            <DeadlinePicker value={deadline} onChange={setDeadline} workDate={date} />
           </div>
           <div style={{display:'flex', gap:8, alignItems:'center', marginBottom:8, flexWrap:'wrap'}}>
             <label className="small"><input type="checkbox" checked={isRecurring} onChange={e=>{ setIsRecurring(e.target.checked); if (e.target.checked && !recurrenceRule) setRecurrenceRule(DEFAULT_RULE) }} /> Recurring</label>
