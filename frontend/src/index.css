@@ -125,7 +125,7 @@ select, .login-input, .templates-select { background-clip: padding-box }
 .dl-overdue { --dl:#ef4444; --dl-bg:rgba(239,68,68,0.22) }
 .dl-today   { --dl:#f43f5e; --dl-bg:rgba(244,63,94,0.24) }
 .dl-soon    { --dl:#f97316; --dl-bg:rgba(249,115,22,0.20) }
-.dl-later   { --dl:#facc15; --dl-bg:rgba(250,204,21,0.14) }
+.dl-later   { --dl:#a78bfa; --dl-bg:rgba(139,92,246,0.16) }
 .dl-done    { --dl:#64748b; --dl-bg:rgba(100,116,139,0.15) }
 
 /* the whole day box/column glows in the deadline colour */
@@ -207,3 +207,8 @@ select, .login-input, .templates-select { background-clip: padding-box }
 .task-fields.one { grid-template-columns:minmax(0,240px) }
 .dl-chip.dl-add { border-style:dashed; color:var(--muted) }
 .dl-chip.dl-add:hover { color:#e6eef8 }
+
+/* "due later" deadlines: violet gradient pill with white text, matching the app's purple theme */
+.dl-badge.dl-later { background:linear-gradient(90deg,#8b5cf6,#6366f1); color:#ffffff; font-weight:700; box-shadow:0 2px 10px rgba(139,92,246,0.35), inset 0 1px 0 rgba(255,255,255,0.18) }
+.dl-badge.dl-later .dl-when { color:#e0e7ff }
+.deadline-cell.dl-later { border:1.5px solid rgba(167,139,250,0.75) !important; box-shadow:0 0 0 1px rgba(139,92,246,0.15), 0 6px 20px rgba(99,102,241,0.18); background:linear-gradient(180deg, rgba(139,92,246,0.14), rgba(99,102,241,0.03) 75%) !important }
