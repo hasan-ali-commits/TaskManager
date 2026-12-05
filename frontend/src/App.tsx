@@ -465,7 +465,7 @@ export default function App() {
             <button type="button" className={`btn ${tasksVisible ? 'active' : ''}`} aria-pressed={tasksVisible} onClick={() => setVisibility(true)}>👁 Show all</button>
             <button type="button" className={`btn ${!tasksVisible ? 'active' : ''}`} aria-pressed={!tasksVisible} onClick={() => setVisibility(false)}>🙈 Today only</button>
             {!tasksVisible && (
-              <span className="small">Hover a day to peek{pinnedDays.length ? ` · ${pinnedDays.length} day${pinnedDays.length > 1 ? 's' : ''} pinned` : ''}</span>
+              <span className="small">Click a day to peek{pinnedDays.length ? ` · ${pinnedDays.length} day${pinnedDays.length > 1 ? 's' : ''} pinned` : ''}</span>
             )}
           </div>
         )}

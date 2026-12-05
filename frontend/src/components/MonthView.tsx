@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { NoteButton, NoteCounts } from './DailyNote'
 import { Deadline, DeadlineBadge, groupByDeadline, worstUrgency } from './Deadlines'
 
@@ -74,6 +74,25 @@ export default function MonthView({ occurrences, monthDate, onDayClick, onOccurr
 
   const todayKey = toYMD(new Date())
 
+  // the day whose hidden tasks are open in a pop-up (opened by clicking the day)
+  const [openPeek, setOpenPeek] = useState<string | null>(null)
+  const peekRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!openPeek) return
+    // close when clicking anywhere outside the pop-up, or pressing Esc
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (peekRef.current?.contains(target)) return
+      // clicking the same day again is handled by its own click (it toggles closed)
+      if (target.closest?.('[data-day]')?.getAttribute('data-day') === openPeek) return
+      setOpenPeek(null)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpenPeek(null) }
+    document.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey) }
+  }, [openPeek])
+
   // one task row (checkbox + name); used inside the cell and inside the hover pop-up
   function taskRow(it: Occurrence, clamp: boolean) {
     return (
@@ -115,12 +134,17 @@ export default function MonthView({ occurrences, monthDate, onDayClick, onOccurr
           const isCurrentMonth = day.getMonth() === base.getMonth()
           const pinned = pinnedDays.includes(key)
           const showInline = tasksVisible || key === todayKey || pinned
+          const hasHidden = !showInline && items.length > 0
           const classes = ['day-cell']
           if (!isCurrentMonth) classes.push('outside')
           if (key === todayKey) classes.push('today')
           if (dayDeadlines.length) classes.push('deadline-cell', `dl-${worstUrgency(dayDeadlines)}`)
           return (
-            <div key={key} className={classes.join(' ')} onClick={() => { if (typeof onDayClick === 'function') onDayClick(key) }} style={{cursor: typeof onDayClick === 'function'? 'pointer':'default'}}>
+            <div key={key} data-day={key} className={classes.join(' ')} onClick={() => {
+              // a day with hidden tasks opens its pop-up; any other day opens "New task"
+              if (hasHidden) { setOpenPeek(p => p === key ? null : key); return }
+              if (typeof onDayClick === 'function') onDayClick(key)
+            }} style={{cursor: typeof onDayClick === 'function'? 'pointer':'default'}}>
               <div className="day-number" style={{display:'flex', justifyContent:'space-between', alignItems:'center', gap:4}}>
                 <span>{day.getDate()}</span>
                 <NoteButton date={key} counts={noteCounts} onOpen={onNoteClick} />
@@ -153,19 +177,27 @@ export default function MonthView({ occurrences, monthDate, onDayClick, onOccurr
                 ) : items.length > 0 && (
                   <>
                     {/* hidden: just coloured dots, the full list appears on hover */}
-                    <div className="hidden-hint" aria-label={`${items.length} hidden tasks, hover to see`}>
+                    <div className="hidden-hint" aria-label={`${items.length} hidden tasks, click the day to see`}>
                       {items.slice(0,5).map(it => <span key={it.task_id + it.date} className={`prio-dot prio-${it.priority}`} />)}
                       <span>{items.length}</span>
                     </div>
-                    <div className={`peek ${index % 7 >= 4 ? 'peek-right' : ''}`} onClick={e => e.stopPropagation()}>
+                    {openPeek === key && (
+                    <div ref={peekRef} className={`peek ${index % 7 >= 4 ? 'peek-right' : ''}`} role="dialog" aria-label={`Tasks on ${key}`} onClick={e => e.stopPropagation()}>
                       <div className="peek-head">
                         <strong>{day.toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })}</strong>
-                        <button type="button" className="pin-btn" title="Keep this day's tasks showing" onClick={e => { e.stopPropagation(); onTogglePin && onTogglePin(key) }}>
-                          📌 Keep visible
-                        </button>
+                        <span style={{display:'flex', gap:4}}>
+                          <button type="button" className="pin-btn" title="Keep this day's tasks showing" onClick={e => { e.stopPropagation(); setOpenPeek(null); onTogglePin && onTogglePin(key) }}>
+                            📌 Keep visible
+                          </button>
+                          <button type="button" className="pin-btn" aria-label="Close" onClick={e => { e.stopPropagation(); setOpenPeek(null) }}>✕</button>
+                        </span>
                       </div>
                       <div className="peek-list">{items.map(it => taskRow(it, false))}</div>
+                      <button type="button" className="more-link" style={{marginTop:4}} onClick={e => { e.stopPropagation(); setOpenPeek(null); onDayClick && onDayClick(key) }}>
+                        + Add task
+                      </button>
                     </div>
+                    )}
                   </>
                 )}
               </div>
