@@ -11,6 +11,7 @@ import FocusTimer from './components/FocusTimer'
 import TemplatesSelect from './components/TemplatesSelect'
 import DailyNote, { NoteCounts } from './components/DailyNote'
 import { Deadline, UpcomingDeadlines } from './components/Deadlines'
+import DeadlineModal from './components/DeadlineModal'
 
 function monthStartISO(d: Date) {
   const s = new Date(d.getFullYear(), d.getMonth(), 1)
@@ -82,6 +83,8 @@ export default function App() {
   const [noteCounts, setNoteCounts] = useState<NoteCounts>({})
   const [deadlines, setDeadlines] = useState<Deadline[]>([])
   const [upcoming, setUpcoming] = useState<Deadline[]>([])
+  // the deadline pop-up: { deadline } to edit one, {} to add a new one, null when closed
+  const [deadlineEdit, setDeadlineEdit] = useState<{ deadline?: Deadline } | null>(null)
   // Month view: show every day's tasks, or only today's (others on hover / when pinned)
   const [tasksVisible, setTasksVisible] = useState<boolean>(() => readStored('tm.tasksVisible', false))
   const [pinnedDays, setPinnedDays] = useState<string[]>(() => readStored('tm.pinnedDays', []))
@@ -148,17 +151,9 @@ export default function App() {
     if (!on) { setPinnedDays([]); writeStored('tm.pinnedDays', []) }
   }
 
-  // open the whole task (not one day of it) when a deadline is clicked
-  async function openTaskFromDeadline(d: Deadline) {
-    try {
-      const t = await getTask(d.task_id)
-      setEditingTask(t)
-      setModalDate(t.date)
-      setModalOccurrenceDate(null)
-      setModalOpen(true)
-    } catch (err) {
-      alert('Failed to load task')
-    }
+  // clicking a deadline opens its own small pop-up
+  function openDeadline(d: Deadline) {
+    setDeadlineEdit({ deadline: d })
   }
 
   // count open/total daily-note items for every day visible in the current view
@@ -325,7 +320,6 @@ export default function App() {
         await updateTask(taskId, { status: done ? 'COMPLETED' : 'PENDING' })
       }
       loadOccurrences(viewDate, view)
-      if (!isRecurring) refreshDeadlines()
     } catch (err: any) {
       console.error(err)
       alert(err?.message || 'Failed to update task status')
@@ -349,7 +343,6 @@ export default function App() {
   function handleSaved(res: any) {
     // refresh occurrences for current view range
     loadOccurrences(viewDate, view)
-    refreshDeadlines()
     setSelectionRange(null)
   }
 
@@ -457,7 +450,7 @@ export default function App() {
           </div>
         )}
         {(view === 'month' || view === 'week' || view === 'day') && (
-          <UpcomingDeadlines deadlines={upcoming} onClick={openTaskFromDeadline} />
+          <UpcomingDeadlines deadlines={upcoming} onClick={openDeadline} onAdd={() => setDeadlineEdit({})} />
         )}
         {view === 'month' && (
           <div className="visibility-panel" role="group" aria-label="Show tasks on the calendar">
@@ -480,7 +473,7 @@ export default function App() {
             onNoteClick={setNoteDate}
             onMoreClick={(ymd: string) => { setViewDate(parseIsoOrYmd(ymd)); setView('day') }}
             deadlines={deadlines}
-            onDeadlineClick={openTaskFromDeadline}
+            onDeadlineClick={openDeadline}
             tasksVisible={tasksVisible}
             pinnedDays={pinnedDays}
             onTogglePin={togglePin}
@@ -496,7 +489,7 @@ export default function App() {
             noteCounts={noteCounts}
             onNoteClick={setNoteDate}
             deadlines={deadlines}
-            onDeadlineClick={openTaskFromDeadline}
+            onDeadlineClick={openDeadline}
           />
         )}
         {view === 'day' && (
@@ -509,7 +502,7 @@ export default function App() {
             noteCounts={noteCounts}
             onNoteClick={setNoteDate}
             deadlines={deadlines}
-            onDeadlineClick={openTaskFromDeadline}
+            onDeadlineClick={openDeadline}
           />
         )}
         {view === 'analytics' && (
@@ -518,6 +511,7 @@ export default function App() {
 
         {!occ && <div className="card" style={{padding:18}}>Sign in and click Prev/Next to load occurrences for a month.</div>}
         {modalOpen && <TaskModal open={modalOpen} initialDate={modalDate} task={editingTask} occurrenceDate={modalOccurrenceDate ?? undefined} initialDurationMinutes={modalInitialDuration} onClose={handleCloseModal} onSaved={handleSaved} />}
+        {deadlineEdit && <DeadlineModal deadline={deadlineEdit.deadline} onClose={() => setDeadlineEdit(null)} onSaved={refreshDeadlines} />}
         {noteDate && <DailyNote date={noteDate} onClose={() => setNoteDate(null)} onChanged={refreshNoteCounts} />}
       </div>
       </>

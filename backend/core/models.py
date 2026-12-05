@@ -33,8 +33,6 @@ class Task(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='PENDING')
     is_recurring = models.BooleanField(default=False)
     recurrence_rule = models.TextField(blank=True, null=True)
-    # the day the task must be finished by (a plain calendar date, no time)
-    deadline = models.DateField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -126,3 +124,19 @@ class DailyNoteItem(models.Model):
                         .annotate(days=Count('id')).filter(days__gt=1).values('series'))
         return (cls.objects.filter(user=user, done=False, repeat_daily=False, date__lt=today)
                 .exclude(series__in=daily_series).update(date=today))
+
+
+class Deadline(models.Model):
+    """A due date on its own (e.g. "Project submission", Dec 20), not tied to any task."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='deadlines')
+    title = models.CharField(max_length=255)
+    date = models.DateField()
+    done = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['date', 'title']
+
+    def __str__(self):
+        return f"{self.title} ({self.date})"

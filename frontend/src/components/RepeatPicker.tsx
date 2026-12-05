@@ -137,7 +137,7 @@ export default function RepeatPicker({ value, onChange, startDate }: { value: st
               style={{ width: 80, margin: 0 }}
               value={count ?? ''}
               onChange={e => setCount(e.target.value)}
-              autoFocus
+              autoFocus={typingCount}
             />
             times
           </label>

@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from django.utils import timezone
 from datetime import datetime, timedelta
-from ..models import Task, RecurrenceException
+from ..models import Task, RecurrenceException, Deadline
 
 
 class TaskAPITests(TestCase):
@@ -152,31 +152,37 @@ class TaskAPITests(TestCase):
 
 
 class DeadlineAPITests(TestCase):
+    """Deadlines are their own items (title + date), separate from tasks."""
     def setUp(self):
         User = get_user_model()
         self.user = User.objects.create_user(username='dl', password='pass')
         self.client = APIClient()
         self.client.login(username='dl', password='pass')
 
-    def test_deadline_saved_and_listed_in_range(self):
-        url = reverse('task-list')
-        payload = {'title': 'Report', 'date': timezone.now().isoformat(), 'priority': 'CRITICAL', 'deadline': '2026-12-11'}
-        resp = self.client.post(url, payload, format='json')
+    def test_create_and_list_in_range(self):
+        resp = self.client.post(reverse('deadline-list'), {'title': 'Project report', 'date': '2026-12-11'}, format='json')
         self.assertEqual(resp.status_code, 201)
-        self.assertEqual(resp.data['deadline'], '2026-12-11')
-        Task.objects.create(user=self.user, title='Later', date=timezone.now(), priority='ROUTINE', deadline='2027-01-20')
-        Task.objects.create(user=self.user, title='No deadline', date=timezone.now(), priority='ROUTINE')
+        self.assertFalse(resp.data['done'])
+        Deadline.objects.create(user=self.user, title='Later', date='2027-01-20')
 
-        resp = self.client.get(reverse('task-deadlines'), {'start': '2026-12-01', 'end': '2026-12-31'})
+        resp = self.client.get(reverse('deadline-list'), {'start': '2026-12-01', 'end': '2026-12-31'})
+        self.assertEqual([d['title'] for d in resp.data], ['Project report'])
+
+    def test_pending_filter_and_mark_done(self):
+        d = Deadline.objects.create(user=self.user, title='Bill', date='2026-12-10')
+        Deadline.objects.create(user=self.user, title='Exam', date='2026-12-12')
+        resp = self.client.patch(reverse('deadline-detail', args=[d.id]), {'done': True}, format='json')
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual([d['title'] for d in resp.data], ['Report'])
+        resp = self.client.get(reverse('deadline-list'), {'pending': '1'})
+        self.assertEqual([x['title'] for x in resp.data], ['Exam'])
 
-    def test_pending_filter_hides_finished_tasks(self):
-        Task.objects.create(user=self.user, title='Done one', date=timezone.now(), priority='ROUTINE', deadline='2026-12-10', status='COMPLETED')
-        Task.objects.create(user=self.user, title='Open one', date=timezone.now(), priority='ROUTINE', deadline='2026-12-10')
-        resp = self.client.get(reverse('task-deadlines'), {'start': '2026-12-01', 'end': '2026-12-31', 'pending': '1'})
-        self.assertEqual([d['title'] for d in resp.data], ['Open one'])
-
-    def test_deadlines_need_dates(self):
-        resp = self.client.get(reverse('task-deadlines'))
+    def test_title_required_and_only_own_deadlines(self):
+        resp = self.client.post(reverse('deadline-list'), {'title': '  ', 'date': '2026-12-11'}, format='json')
         self.assertEqual(resp.status_code, 400)
+        other = get_user_model().objects.create_user(username='other', password='pass')
+        Deadline.objects.create(user=other, title='Not mine', date='2026-12-11')
+        self.assertEqual(self.client.get(reverse('deadline-list')).data, [])
+
+    def test_tasks_no_longer_have_deadline(self):
+        resp = self.client.post(reverse('task-list'), {'title': 'T', 'date': timezone.now().isoformat(), 'priority': 'ROUTINE'}, format='json')
+        self.assertNotIn('deadline', resp.data)

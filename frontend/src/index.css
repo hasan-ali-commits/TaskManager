@@ -141,12 +141,14 @@ select, .login-input, .templates-select { background-clip: padding-box }
 .dl-title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .dl-when { font-size:11px; font-weight:700; opacity:0.85; white-space:nowrap }
 
-/* "Deadlines coming up" strip above the calendar */
-.dl-strip { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; padding:10px 12px; border-radius:10px; background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.25) }
-.dl-strip-label { font-weight:800; font-size:13px; color:#fca5a5; margin-right:4px }
-.dl-chip { display:flex; flex-direction:column; align-items:flex-start; gap:1px; max-width:220px; min-width:0; background:var(--dl-bg); border:1px solid var(--dl); border-left:4px solid var(--dl); color:#f8fafc; border-radius:8px; padding:4px 10px; font-size:11px; cursor:pointer; text-align:left }
-.dl-chip strong { font-size:13px; max-width:100% }
-.dl-chip:hover { filter:brightness(1.15) }
+/* "Coming up" strip above the calendar: quiet and compact, colour only on the small dot */
+.dl-strip { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:10px; font-size:12px }
+.dl-strip-label { color:var(--muted); font-size:12px; margin-right:2px }
+.dl-chip { display:inline-flex; align-items:center; gap:6px; max-width:260px; min-width:0; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); color:#cbd5e1; border-radius:999px; padding:2px 10px; font-size:12px; cursor:pointer }
+.dl-chip:hover { background:rgba(255,255,255,0.07) }
+.dl-dot { width:7px; height:7px; border-radius:50%; background:var(--dl); flex-shrink:0 }
+.dl-chip-when { color:var(--muted); white-space:nowrap }
+.dl-chip.dl-overdue .dl-chip-when, .dl-chip.dl-today .dl-chip-when { color:#fca5a5 }
 
 /* big banner at the top of the Day view */
 .dl-banner { border-radius:12px; padding:10px 12px; margin-bottom:14px }
@@ -173,3 +175,35 @@ select, .login-input, .templates-select { background-clip: padding-box }
 .dl-badge.with-when { flex-wrap:wrap; align-items:flex-start }
 .dl-badge.with-when .dl-title { white-space:normal; overflow-wrap:anywhere }
 .dl-badge.with-when .dl-when { flex-basis:100% }
+
+/* ---------- Task form (New / Edit task) ---------- */
+.modal-overlay { position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center; background:rgba(2,6,23,0.6); padding:16px }
+.task-card { width:500px; max-width:100%; max-height:90vh; overflow-y:auto; background:#071027; padding:20px 22px; border-radius:14px; border:1px solid rgba(255,255,255,0.06); box-shadow:0 12px 40px rgba(2,6,23,0.8) }
+.task-date { background:none; border:none; padding:0; color:var(--muted); font-size:12px; cursor:pointer }
+.task-date:hover { color:#e6eef8 }
+.task-heading { margin:4px 0 14px; font-size:20px }
+.task-title { display:block; width:100%; box-sizing:border-box; margin:0 0 14px; padding:10px 12px; font-size:15px }
+.task-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px }
+.task-field { display:flex; flex-direction:column; gap:5px; min-width:0 }
+.task-field .priority-select { width:100%; min-width:0 }
+.task-label { font-size:12px; color:var(--muted) }
+.task-repeat { display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer; margin-bottom:10px }
+.task-repeat-box { padding:12px; border-radius:10px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); margin-bottom:10px }
+.task-actions { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:18px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.05) }
+.task-actions-left, .task-actions-right { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+.task-actions-right { margin-left:auto }
+.btn-text { background:none; border:none; padding:6px 4px; font-size:13px; cursor:pointer; color:var(--muted) }
+.btn-text.danger { color:#f87171 }
+.btn-text.danger:hover { text-decoration:underline }
+
+/* a button that looks like an input box (deadline) */
+.field-pill-wrap { position:relative; display:flex; align-items:center; gap:4px; min-width:0 }
+.field-pill { flex:1; min-width:0; text-align:left; padding:8px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.06); background:var(--glass); color:var(--muted); cursor:pointer; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.field-pill.set { color:#e6eef8; border-color:rgba(248,113,113,0.4) }
+.field-hint { color:var(--muted); font-size:12px }
+.field-clear { background:none; border:none; color:var(--muted); cursor:pointer; padding:4px 6px }
+.field-clear:hover { color:#e6eef8 }
+.hidden-date { position:absolute; left:0; bottom:0; opacity:0; width:1px; height:1px; pointer-events:none; border:0; padding:0 }
+.task-fields.one { grid-template-columns:minmax(0,240px) }
+.dl-chip.dl-add { border-style:dashed; color:var(--muted) }
+.dl-chip.dl-add:hover { color:#e6eef8 }

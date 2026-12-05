@@ -2,8 +2,8 @@ from rest_framework import viewsets, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.utils.dateparse import parse_datetime, parse_date
-from .models import Task, RecurrenceException, DailyNoteItem
-from .serializers import TaskSerializer, DailyNoteItemSerializer
+from .models import Task, RecurrenceException, DailyNoteItem, Deadline
+from .serializers import TaskSerializer, DailyNoteItemSerializer, DeadlineSerializer
 from .utils import expand_recurring_tasks, get_zone
 from rest_framework.views import APIView
 from rest_framework import status
@@ -114,33 +114,6 @@ class TaskViewSet(viewsets.ModelViewSet):
             exception.override_data = override_data
         exception.save()
         return exception
-
-    @action(detail=False, methods=['get'], url_path='deadlines')
-    def deadlines(self, request):
-        """Tasks whose deadline falls between start and end (YYYY-MM-DD, inclusive).
-
-        Add pending=1 to list only unfinished tasks (used for the "coming up" bar).
-        """
-        start = parse_date(request.query_params.get('start') or '')
-        end = parse_date(request.query_params.get('end') or '')
-        if not start or not end:
-            return Response({'detail': 'start and end query params required (YYYY-MM-DD)'}, status=400)
-        tasks = Task.objects.filter(user=request.user, deadline__gte=start, deadline__lte=end)
-        if request.query_params.get('pending') == '1':
-            tasks = tasks.exclude(status='COMPLETED')
-        data = [
-            {
-                'task_id': str(t.id),
-                'title': t.title,
-                'deadline': t.deadline.isoformat(),
-                'priority': t.priority,
-                'status': t.status,
-                'is_recurring': t.is_recurring,
-                'date': t.date.isoformat(),
-            }
-            for t in tasks.order_by('deadline', 'title')
-        ]
-        return Response(data)
 
     @action(detail=False, methods=['get'], url_path='occurrences')
     def occurrences(self, request):
@@ -383,3 +356,30 @@ class QuickAddView(APIView):
         serializer.is_valid(raise_exception=True)
         task = serializer.save(user=request.user)
         return Response(TaskSerializer(task).data, status=status.HTTP_201_CREATED)
+
+
+class DeadlineViewSet(viewsets.ModelViewSet):
+    """Deadlines on their own (title + date), separate from tasks.
+
+    List query params (all optional): start=YYYY-MM-DD, end=YYYY-MM-DD (inclusive),
+    pending=1 to leave out the ones already marked done.
+    """
+    serializer_class = DeadlineSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        qs = Deadline.objects.filter(user=self.request.user)
+        if self.action == 'list':
+            params = self.request.query_params
+            for key, lookup in (('start', 'date__gte'), ('end', 'date__lte')):
+                if params.get(key):
+                    day = parse_date(params[key])
+                    if day is None:
+                        raise ValidationError({key: 'use YYYY-MM-DD'})
+                    qs = qs.filter(**{lookup: day})
+            if params.get('pending') == '1':
+                qs = qs.filter(done=False)
+        return qs
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)

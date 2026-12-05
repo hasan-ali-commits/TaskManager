@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { createTask, updateTask, deleteTask, updateTaskInstance, deleteTaskOccurrence } from '../api'
 import ConfirmationDialog from './ConfirmationDialog'
 import RepeatPicker, { DEFAULT_RULE } from './RepeatPicker'
-import DeadlinePicker from './DeadlinePicker'
+import { openDatePicker } from './DeadlinePicker'
 
 function isoToLocalInput(iso?: string | null) {
   if (!iso) return ''
@@ -39,7 +39,7 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
   const [isRecurring, setIsRecurring] = useState(task?.is_recurring || false)
   const [recurrenceRule, setRecurrenceRule] = useState(task?.recurrence_rule || '')
   const [durationMinutes, setDurationMinutes] = useState<number | null>(task?.duration_minutes ?? (initialDurationMinutes ?? null))
-  const [deadline, setDeadline] = useState<string>(task?.deadline || '')
+  const dateRef = useRef<HTMLInputElement>(null)
   const [saving, setSaving] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmType, setConfirmType] = useState<'delete_day'|'delete_task'|null>(null)
@@ -56,7 +56,6 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
       setIsRecurring(!!task.is_recurring)
       setRecurrenceRule(task.recurrence_rule || '')
       setDurationMinutes(task.duration_minutes ?? initialDurationMinutes ?? null)
-      setDeadline(task.deadline || '')
     }
   }, [task, initialDate, occurrenceDate])
 
@@ -77,7 +76,6 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
       priority,
       is_recurring: isRecurring,
       recurrence_rule: isRecurring ? (recurrenceRule || DEFAULT_RULE) : null,
-      deadline: deadline || null,
     }
     if (durationMinutes) payload.duration_minutes = durationMinutes
     return payload
@@ -106,13 +104,7 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
   function saveThisDay() {
     const override: any = { title, date: localYmdToIso(date), priority }
     if (durationMinutes) override.duration_minutes = durationMinutes
-    // the deadline belongs to the whole task, so save it on the task too if it changed
-    const deadlineChanged = (task.deadline || '') !== deadline
-    return runSave(async () => {
-      const res = await updateTaskInstance(task.id, occurrenceDate, { override_data: override })
-      if (deadlineChanged) await updateTask(task.id, { deadline: deadline || null })
-      return res
-    })
+    return runSave(() => updateTaskInstance(task.id, occurrenceDate, { override_data: override }))
   }
 
   // Change the whole series. The date box shows the clicked day, so moving it by N days
@@ -151,64 +143,72 @@ export default function TaskModal({ open, onClose, onSaved, initialDate, task, o
     ? new Date(occurrenceDate).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })
     : ''
   const deleteAllLabel = task?.is_recurring ? 'Delete all days' : 'Delete task'
+  const prettyDate = date
+    ? new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+    : 'Pick a date'
 
   return (
-    <div style={{position:'fixed', inset:0, zIndex:1000, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(2,6,23,0.6)'}}>
-      <div style={{width:540, background:'#071027', padding:18, borderRadius:12}}>
-        <h3 style={{marginTop:0}}>{task ? 'Edit Task' : 'New Task'}</h3>
-        {editingOneDay ? <div style={{background:'rgba(255,255,255,0.03)', padding:6, borderRadius:6, marginBottom:8}}>📅 You opened <strong>{dayLabel}</strong> of a repeating task.</div> : null}
+    <div className="modal-overlay">
+      <div className="task-card" role="dialog" aria-modal="true" aria-label={task ? 'Edit task' : 'New task'}>
+        {/* small date above the heading; click it to move the task to another day */}
+        <div style={{position:'relative', display:'inline-block'}}>
+        <button type="button" className="task-date" title="Change the date" onClick={() => openDatePicker(dateRef.current)}>
+          📅 {prettyDate} <span className="field-hint">✎</span>
+        </button>
+        <input ref={dateRef} type="date" aria-label="Task date" className="hidden-date" value={date} onChange={e => setDate(e.target.value)} tabIndex={-1} />
+        </div>
+        <h3 className="task-heading">{task ? 'Edit Task' : 'New Task'}</h3>
+        {editingOneDay && <div className="small" style={{marginBottom:10}}>You opened one day of a repeating task.</div>}
+
         <form onSubmit={save}>
-          <div style={{display:'flex', gap:8, marginBottom:8}}>
-            <input className="login-input" placeholder="Title" value={title} onChange={e=>setTitle(e.target.value)} />
-            <input className="login-input" type="date" value={date} onChange={e=>setDate(e.target.value)} />
+          <input className="login-input task-title" placeholder="What do you need to do?" value={title} onChange={e=>setTitle(e.target.value)} autoFocus />
+
+          <div className="task-fields one">
+            <label className="task-field">
+              <span className="task-label">Priority</span>
+              <select className={`priority-select prio-border prio-${priority}`} value={priority} onChange={e=>setPriority(e.target.value)}>
+                <option value="CRITICAL">Critical</option>
+                <option value="IMPORTANT">Important</option>
+                <option value="ROUTINE">Routine</option>
+              </select>
+            </label>
           </div>
-          <div style={{display:'flex', gap:8, marginBottom:8}}>
-            <select className={`priority-select prio-border prio-${priority}`} value={priority} onChange={e=>setPriority(e.target.value)}>
-              <option value="CRITICAL">CRITICAL</option>
-              <option value="IMPORTANT">IMPORTANT</option>
-              <option value="ROUTINE">ROUTINE</option>
-            </select>
-            <input className="login-input" type="number" placeholder="Duration (min)" value={durationMinutes ?? ''} onChange={e=>setDurationMinutes(e.target.value ? parseInt(e.target.value) : null)} />
-          </div>
-          <div style={{marginBottom:10}}>
-            <DeadlinePicker value={deadline} onChange={setDeadline} workDate={date} />
-          </div>
-          <div style={{display:'flex', gap:8, alignItems:'center', marginBottom:8, flexWrap:'wrap'}}>
-            <label className="small"><input type="checkbox" checked={isRecurring} onChange={e=>{ setIsRecurring(e.target.checked); if (e.target.checked && !recurrenceRule) setRecurrenceRule(DEFAULT_RULE) }} /> Recurring</label>
-            {isRecurring && (
-              <div style={{flex:'1 1 100%'}}>
-                <RepeatPicker value={recurrenceRule} onChange={setRecurrenceRule} startDate={date} />
-                {editingOneDay && (
-                  <div className="small" style={{marginTop:4, color:'#fbbf24'}}>Repeat changes only apply when you click “Save all days”.</div>
-                )}
-              </div>
-            )}
-          </div>
-          <div style={{display:'flex', gap:8, justifyContent:'flex-end', flexWrap:'wrap'}}>
-            <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            {editingOneDay && (
-              <button type="button" className="btn danger" onClick={() => askToDelete('delete_day')}>Delete this day</button>
-            )}
-            {task && task.id ? (
-              <button type="button" className="btn danger" onClick={() => askToDelete('delete_task')}>{deleteAllLabel}</button>
-            ) : null}
-          </div>
-          <div style={{display:'flex', gap:8, justifyContent:'flex-end', flexWrap:'wrap', marginTop:8}}>
-            {editingOneDay ? (
-              <>
-                <button type="button" className="btn primary" onClick={saveThisDay} disabled={saving}>
-                  {saving ? 'Saving...' : 'Save this day only'}
-                </button>
-                <button type="button" className="btn" onClick={saveAllDays} disabled={saving}>
-                  Save all days
-                </button>
-              </>
-            ) : (
-              <button className="btn primary" type="submit" disabled={saving}>
-                <svg className="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                {saving? 'Saving...':'Save'}
-              </button>
-            )}
+
+          <label className="task-repeat">
+            <input type="checkbox" checked={isRecurring} onChange={e=>{ setIsRecurring(e.target.checked); if (e.target.checked && !recurrenceRule) setRecurrenceRule(DEFAULT_RULE) }} />
+            Repeat this task
+          </label>
+          {isRecurring && (
+            <div className="task-repeat-box">
+              <RepeatPicker value={recurrenceRule} onChange={setRecurrenceRule} startDate={date} />
+              {editingOneDay && (
+                <div className="small" style={{marginTop:6, color:'#fbbf24'}}>Repeat changes only apply when you click “Save all days”.</div>
+              )}
+            </div>
+          )}
+
+          <div className="task-actions">
+            <div className="task-actions-left">
+              {editingOneDay && (
+                <button type="button" className="btn-text danger" onClick={() => askToDelete('delete_day')}>Delete this day</button>
+              )}
+              {task && task.id ? (
+                <button type="button" className="btn-text danger" onClick={() => askToDelete('delete_task')}>{deleteAllLabel}</button>
+              ) : null}
+            </div>
+            <div className="task-actions-right">
+              <button type="button" className="btn" onClick={onClose}>Cancel</button>
+              {editingOneDay ? (
+                <>
+                  <button type="button" className="btn" onClick={saveAllDays} disabled={saving}>Save all days</button>
+                  <button type="button" className="btn primary" onClick={saveThisDay} disabled={saving}>
+                    {saving ? 'Saving...' : 'Save this day'}
+                  </button>
+                </>
+              ) : (
+                <button className="btn primary" type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+              )}
+            </div>
           </div>
         </form>
       </div>

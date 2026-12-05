@@ -151,7 +151,7 @@ export default function MonthView({ occurrences, monthDate, onDayClick, onOccurr
               </div>
               {dayDeadlines.length > 0 && (
                 <div className="dl-list">
-                  {dayDeadlines.map(d => <DeadlineBadge key={d.task_id} d={d} onClick={onDeadlineClick} />)}
+                  {dayDeadlines.map(d => <DeadlineBadge key={d.id} d={d} onClick={onDeadlineClick} />)}
                 </div>
               )}
               <div style={{marginTop:6}}>

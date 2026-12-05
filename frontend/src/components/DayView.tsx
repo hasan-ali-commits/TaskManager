@@ -41,7 +41,7 @@ export default function DayView({ occurrences, dayDate, onSlotClick, onOccurrenc
   const key = toYMD(date)
   const defaultDate = buildDefaultDate(key)
   const items = (occurrences || []).filter((o: any) => o.date && toYMD(new Date(o.date)) === key)
-  const dayDeadlines = (deadlines || []).filter((d: any) => d.deadline === key)
+  const dayDeadlines = (deadlines || []).filter((d: any) => d.date === key)
 
   const grouped = PRIORITIES.reduce((acc, priority) => {
     acc[priority.key] = items
@@ -69,7 +69,7 @@ export default function DayView({ occurrences, dayDate, onSlotClick, onOccurrenc
         <div className={`dl-banner deadline-cell dl-${worstUrgency(dayDeadlines)}`}>
           <div className="dl-banner-title">⏰ {dayDeadlines.length === 1 ? 'Deadline on this day' : `${dayDeadlines.length} deadlines on this day`}</div>
           <div className="dl-list">
-            {dayDeadlines.map((d: any) => <DeadlineBadge key={d.task_id} d={d} onClick={onDeadlineClick} showWhen />)}
+            {dayDeadlines.map((d: any) => <DeadlineBadge key={d.id} d={d} onClick={onDeadlineClick} showWhen />)}
           </div>
         </div>
       )}

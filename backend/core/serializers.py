@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Task, RecurrenceException, DailyNoteItem
+from .models import Task, RecurrenceException, DailyNoteItem, Deadline
 from django.contrib.auth import get_user_model
 from datetime import timedelta
 
@@ -14,7 +14,7 @@ class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = Task
         fields = (
-            'id', 'user', 'title', 'description', 'date', 'end_date', 'duration_minutes', 'all_day', 'timezone', 'priority', 'status', 'is_recurring', 'recurrence_rule', 'deadline', 'created_at', 'updated_at'
+            'id', 'user', 'title', 'description', 'date', 'end_date', 'duration_minutes', 'all_day', 'timezone', 'priority', 'status', 'is_recurring', 'recurrence_rule', 'created_at', 'updated_at'
         )
         extra_kwargs = {'user': {'read_only': True}}
 
@@ -80,6 +80,19 @@ class DailyNoteItemSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data['original_date'] = validated_data['date']
         return super().create(validated_data)
+
+
+class DeadlineSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Deadline
+        fields = ('id', 'title', 'date', 'done', 'created_at')
+        read_only_fields = ('created_at',)
+
+    def validate_title(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Title cannot be empty')
+        return value
 
 
 class UserSerializer(serializers.ModelSerializer):

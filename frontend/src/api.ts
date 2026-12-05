@@ -67,12 +67,48 @@ export async function getOccurrences(start: string, end: string) {
   return resp.json()
 }
 
-// Tasks with a deadline between two local YYYY-MM-DD dates; pendingOnly skips finished tasks
+// Deadlines are their own items (title + date), separate from tasks.
+// Dates are local YYYY-MM-DD; pendingOnly leaves out the ones marked done.
 export async function getDeadlines(start: string, end: string, pendingOnly = false) {
-  const url = `${API_BASE}/api/tasks/deadlines/?start=${start}&end=${end}${pendingOnly ? '&pending=1' : ''}`
+  const url = `${API_BASE}/api/core/deadlines/?start=${start}&end=${end}${pendingOnly ? '&pending=1' : ''}`
   const resp = await fetch(url, { credentials: 'include' })
   if (!resp.ok) throw new Error('Fetching deadlines failed')
   return resp.json()
+}
+
+export async function createDeadline(payload: { title: string; date: string }) {
+  const csrfToken = await ensureCsrfToken()
+  const resp = await fetch(`${API_BASE}/api/core/deadlines/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+    body: JSON.stringify(payload),
+    credentials: 'include'
+  })
+  if (!resp.ok) throw new Error('Adding the deadline failed')
+  return resp.json()
+}
+
+export async function updateDeadline(id: string, payload: { title?: string; date?: string; done?: boolean }) {
+  const csrfToken = await ensureCsrfToken()
+  const resp = await fetch(`${API_BASE}/api/core/deadlines/${id}/`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+    body: JSON.stringify(payload),
+    credentials: 'include'
+  })
+  if (!resp.ok) throw new Error('Updating the deadline failed')
+  return resp.json()
+}
+
+export async function deleteDeadline(id: string) {
+  const csrfToken = await ensureCsrfToken()
+  const resp = await fetch(`${API_BASE}/api/core/deadlines/${id}/`, {
+    method: 'DELETE',
+    headers: { 'X-CSRFToken': csrfToken },
+    credentials: 'include'
+  })
+  if (!resp.ok) throw new Error('Deleting the deadline failed')
+  return resp
 }
 
 export async function getMe() {

@@ -66,7 +66,7 @@ export default function WeekView({ occurrences, weekDate, onSlotClick, onOccurre
               </div>
               {dayDeadlines.length > 0 && (
                 <div className="dl-list" style={{ marginBottom: 8 }}>
-                  {dayDeadlines.map((d: any) => <DeadlineBadge key={d.task_id} d={d} onClick={onDeadlineClick} showWhen />)}
+                  {dayDeadlines.map((d: any) => <DeadlineBadge key={d.id} d={d} onClick={onDeadlineClick} showWhen />)}
                 </div>
               )}
               {dayItems.length === 0 ? (
