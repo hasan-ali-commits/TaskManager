@@ -10,3 +10,6 @@ node_modules/
 
 # Django collectstatic output
 backend/staticfiles/
+
+# exported account data (contains a password hash, never commit)
+backend/my_data*.json
