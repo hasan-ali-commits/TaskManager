@@ -1,0 +1,31 @@
+# Render "Blueprint": tells Render how to run the Django backend and its database.
+# In Render: New + -> Blueprint -> pick this GitHub repo. See DEPLOY.md for the full steps.
+services:
+  - type: web
+    name: taskmanager-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    branch: main
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+    startCommand: gunicorn taskmanager.wsgi:application
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJ_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: taskmanager-db
+          property: connectionString
+      - key: DJANGO_ALLOWED_HOSTS
+        value: ".onrender.com"
+      # your Vercel address, e.g. https://taskmanager.vercel.app (Render asks for it once)
+      - key: FRONTEND_ORIGINS
+        sync: false
+
+databases:
+  - name: taskmanager-db
+    plan: free

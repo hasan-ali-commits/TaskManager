@@ -1,4 +1,8 @@
-const API_BASE = 'http://localhost:8000' // backend dev server
+// Where the Django backend lives.
+// - On your computer (npm run dev): http://localhost:8000
+// - Online (Vercel): '' = the same website; vercel.json forwards /api/... to the Render backend,
+//   so login cookies stay on one site. VITE_API_URL can override either one.
+const API_BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')
 
 function getCSRF() {
   try {

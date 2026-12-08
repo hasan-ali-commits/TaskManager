@@ -1,0 +1,10 @@
+# Packages the backend needs online (Render installs these).
+# On your computer you can keep using the requirements.txt in the main TaskManager folder.
+Django>=6.1,<6.2
+djangorestframework>=3.14
+python-dateutil>=2.8
+django-cors-headers>=4.0
+gunicorn>=22.0
+dj-database-url>=2.1
+psycopg[binary]>=3.2
+whitenoise>=6.6
